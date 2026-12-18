@@ -63,7 +63,7 @@ Switch → `triggerBody()?['status']`
 Post a message in a chat or channel → IT channel:
 
 ```
-✅ Backup Database — @{formatDateTime(triggerBody()?['started_at'], 'dd/MM/yyyy HH:mm')}
+✅ Backup Database — @{triggerBody()?['hostname']} — @{formatDateTime(triggerBody()?['started_at'], 'dd/MM/yyyy HH:mm')}
 
 @{join(select(triggerBody()?['sites'], concat(item()?['site'], ' — ', item()?['size_mb'], ' MB — ', item()?['duration_sec'], 's')), '
 ')}
@@ -71,6 +71,10 @@ Post a message in a chat or channel → IT channel:
 Total: @{triggerBody()?['summary']?['total_size_mb']} MB · @{triggerBody()?['summary']?['success_count']}/@{triggerBody()?['summary']?['total_sites']} sites · verified · uploaded to SharePoint
 Folder: /DB_Backups/ (30 day retention)
 ```
+
+> The hostname in the first line is what tells the messages apart once more
+> than one VPS reports to this flow: every host sends its own message each
+> night, and without it they are indistinguishable.
 
 > One aggregated message per day, not nine. Nine success messages a day get
 > muted within a fortnight, and a muted channel means the failure messages
@@ -101,7 +105,7 @@ Check: the number of lines must equal `summary.failed_count`.
 Teams message:
 
 ```
-🔴 Backup Database FAILED — @{formatDateTime(triggerBody()?['started_at'], 'dd/MM/yyyy HH:mm')}
+🔴 Backup Database FAILED — @{triggerBody()?['hostname']} — @{formatDateTime(triggerBody()?['started_at'], 'dd/MM/yyyy HH:mm')}
 @{outputs('Get_an_@mention_token_for_a_user')?['body/atMention']}
 
 @{triggerBody()?['summary']?['success_count']}/@{triggerBody()?['summary']?['total_sites']} sites OK · @{triggerBody()?['summary']?['failed_count']} FAILED
@@ -123,7 +127,7 @@ is not enough at 02:00.
 ### Case `fatal` — high importance
 
 Same as `failed`, but:
-- Subject: `[FATAL] Backup Database — manual check required`
+- Subject: `[FATAL] Backup Database — @{triggerBody()?['hostname']} — manual check required`
 - Email importance: **High**
 - Body adds: `The script died mid-run. The state is unknown — check
   journalctl -u mbc-backup -n 200 before the next scheduled run.`

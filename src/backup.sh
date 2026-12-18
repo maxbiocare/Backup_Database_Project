@@ -589,7 +589,10 @@ fi
 # --- ship the log to SharePoint (spec 5.4.6, _logs/) -------------------------
 # Best effort. If the host later becomes unreachable, this copy is the only
 # record of what the last runs actually did.
-LOG_COPY="${BACKUP_DIR}/mbc-backup-${TS:0:8}.log"
+# The hostname is part of the name because several hosts share one _logs/
+# folder and the upload replaces an existing file of the same name: without it
+# the host that finishes last overwrites every other host's log for that day.
+LOG_COPY="${BACKUP_DIR}/mbc-backup-$(hostname)-${TS:0:8}.log"
 if cp "$LOG_FILE" "$LOG_COPY" 2>/dev/null; then
   if ! "${BASE_DIR}/upload.py" --remote-folder "${SP_LIBRARY_PATH}/_logs/${TS:0:4}-${TS:4:2}" \
         --file "$LOG_COPY" >>"$LOG_FILE" 2>&1; then

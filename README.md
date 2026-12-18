@@ -247,6 +247,54 @@ the application, not after the database file.
 
 ---
 
+## Adding another VPS
+
+A second host can share the same SharePoint library, `DB_Backup_Log` list,
+app registration and both flows. Each site gets its own
+`<sitename>_db_backup/` folder, and `rotate.py` only prunes the sites listed in
+the inventories of the host it runs on, so hosts do not touch each other's
+backups.
+
+**Site names must be unique across every host.** Two hosts with a site called
+`mbc_ocr` write into the same folder, and each host's rotation then counts the
+other's sets as its own: the `REMOTE_MIN_KEEP_SETS` floor applies to the
+combined pile, so one host's backups can be pruned away entirely. Prefix a
+colliding name (`vps2_mbc_ocr`) before the first run; it cannot be renamed
+later.
+
+On the new host:
+
+```bash
+sudo hostnamectl set-hostname mbc-vps2     # shows up in Hostname, Teams and _logs/
+git clone <repo> && cd Backup_Database_Project
+sudo ./install.sh
+sudo /opt/mbc-backup/discover.py           # build sites.conf / sites-files.conf
+```
+
+1. Copy `.env` from the first host, keeping `AZ_TENANT_ID`, `AZ_CLIENT_ID`,
+   `SP_SITE_ID`, `SP_LIBRARY_NAME`, `SP_LIBRARY_PATH` and `FLOW_WEBHOOK_URL`.
+   `chmod 600`.
+2. Generate a **new certificate** for this host and upload it to the same app
+   registration, rather than copying the first host's `.pem`. Either host can
+   then be revoked on its own. `Sites.Selected` is granted to the app, so it
+   does not need granting again.
+3. Run once by hand, check the SharePoint folders and the new list rows, then
+   prove a restore with `test-restore.sh`.
+4. `systemctl enable --now mbc-backup.timer`
+5. Add every site of the new host to `ExpectedApps` in Flow 2, and check that
+   the `Get items` pagination threshold still covers 26 hours of rows from all
+   hosts.
+6. Check the SharePoint site quota: 30 days of retention plus 93 days in the
+   recycle bin, now for both hosts.
+7. Go through [docs/security-findings.md](docs/security-findings.md) for the
+   new host, especially PostgreSQL ports published on `0.0.0.0`.
+
+The daily log copy is uploaded as `_logs/YYYY-MM/mbc-backup-<hostname>-YYYYMMDD.log`
+so hosts do not overwrite each other's log, and the Flow 1 Teams messages carry
+the hostname in their first line.
+
+---
+
 ## Configuration
 
 `/opt/mbc-backup/sites.conf` — `sitename|container|db_user|db_name`, one per
